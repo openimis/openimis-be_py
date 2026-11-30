@@ -178,7 +178,7 @@
         },
 		{
           "name": "ledger",
-          "pip": "git+https://github.com/Y-Note-SAS/openimis-be-ledger_py.git@develop#egg=openimis-be-ledger"
+          "pip": "git+https://github.com/openimis/openimis-be-ledger_py.git@develop#egg=openimis-be-ledger"
         }
     ]
 }
