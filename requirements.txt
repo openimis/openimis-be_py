@@ -36,7 +36,7 @@ wheel
 whitenoise
 django-health-check~=4.8.0  # 4.9+ needs Python 3.14, 4.11+ Django 6
 requests~=2.33
-apscheduler==3.10.1
+apscheduler==3.10.4  # 3.10.1 imports pkg_resources, gone from setuptools>=81
 # As from v0.4, Django-apscheduler has a migration that is incompatible with SQL Server
 # (autoincrement int => bigint) so we are using our own fork with a squashed migration
 django-apscheduler~=0.7.0  # upstream now has the select_for_update fixes of the openimis fork
