@@ -1,6 +1,6 @@
 {"modules": [{
             "name": "core",
-            "pip": "openimis-be-core~=1.12.2"
+            "pip": "openimis-be-core~=1.12.3"
         }
 ,{
             "name": "individual",
@@ -16,7 +16,7 @@
         }
 ,{
             "name": "report",
-            "pip": "openimis-be-report~=1.8.0"
+            "pip": "openimis-be-report~=1.8.1"
         }
 ,{
             "name": "location",
@@ -68,7 +68,7 @@
         }
 ,{
             "name": "api_fhir_r4",
-            "pip": "openimis-be-api_fhir_r4~=1.11.1"
+            "pip": "openimis-be-api_fhir_r4~=1.11.2"
         }
 ,{
             "name": "calculation",
@@ -132,7 +132,7 @@
         }
 ,{
             "name": "social_protection",
-            "pip": "openimis-be-social_protection~=1.6.2"
+            "pip": "openimis-be-social_protection~=1.6.3"
         }
 ,{
             "name": "opensearch_reports",
@@ -168,7 +168,7 @@
         }
 ,{
             "name": "deduplication",
-            "pip": "openimis-be-deduplication~=1.5.0"
+            "pip": "openimis-be-deduplication~=1.5.1"
         }
 ,{
             "name": "api_etl",
