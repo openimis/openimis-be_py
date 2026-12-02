@@ -478,6 +478,12 @@ There is no mode setting.
 
 See `.env.example` for all three settings and for the key rotation procedure.
 
+For a staged upgrade, first run a core version that can verify both token
+formats on every replica. Provision the same deployment key on all replicas
+and confirm that new logins issue RS256 tokens. Wait at least one full legacy
+access-token lifetime after the last replica stops issuing legacy tokens before
+upgrading to a core version that only accepts the deployment key.
+
 ## CSRF Setup Guide
 
 CSRF (Cross-Site Request Forgery) protection ensures that unauthorized commands are not performed on behalf of authenticated users without their consent. It achieves this by including a unique token in each form submission or AJAX request, which is then validated by the server.
