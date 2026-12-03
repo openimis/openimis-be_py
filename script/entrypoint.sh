@@ -54,7 +54,26 @@ show_help() {
   """
 }
 
+# Generates the token signing key when JWT_SIGNING_KEY points at a file that
+# does not exist yet, so a fresh deployment needs no manual openssl step. An
+# inline PEM or an unset variable is left alone. The key is written to a .tmp
+# file then moved: a half-written key would otherwise pass the -s test forever.
+ensure_jwt_signing_key(){
+  local key="${JWT_SIGNING_KEY:-}"
+  case "$key" in
+    ""|-----BEGIN*) return 0 ;;
+  esac
+  if [ -s "$key" ]; then
+    return 0
+  fi
+  echo "=== Generating the token signing key at $key ==="
+  echo "WARNING: back up this key - losing or replacing it logs every user out"
+  mkdir -p "$(dirname "$key")"
+  (umask 077 && openssl genrsa -out "$key.tmp" 2048 && mv "$key.tmp" "$key")
+}
+
 init(){
+  ensure_jwt_signing_key
   cd /openimis-be/openIMIS
   echo "=== Applying migrations ==="
     python manage.py migrate --no-input || {
