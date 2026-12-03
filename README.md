@@ -461,6 +461,11 @@ There is no mode setting.
  JWT_SIGNING_KEY=/var/openimis/keys/jwt_signing_key.pem
  ```
 
+ When `JWT_SIGNING_KEY` is a path and no file exists there yet, the `init` entrypoint command
+ (migrations) generates the key before migrating, so step 1 can be skipped on a fresh install.
+ Mount that path on a persistent volume and back it up: if the key is lost or replaced, every
+ user is logged out.
+
  Tokens are then signed RS256 and carry a `kid` derived from the key itself, so replicas agree on
  it without sharing anything. A core version that still has the legacy per-user key falls back
  to it while the setting is unset; later versions fail `migrate` with `core.auth.E001` and cannot

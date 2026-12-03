@@ -62,6 +62,7 @@ django-opensearch-dsl==0.8.0
 zxcvbn~=4.4.28
 password-validator==1.0
 django-axes~=8.0
+django-otp~=1.7
 django-split-settings
 faker
 django-csp
