@@ -10,7 +10,7 @@ import sys
 from ..openimisapps import openimis_apps, get_locale_folders
 from datetime import timedelta
 from .base_utils import locate_module_file
-from .common import DEBUG, BASE_DIR, MODE
+from .common import DEBUG, BASE_DIR, MODE, WEBSOCKETS_ENABLED
 from .security import REMOTE_USER_AUTHENTICATION
 
 # Makes openimis_apps available to other modules
@@ -56,12 +56,9 @@ INSTALLED_APPS = [
     "test_without_migrations",
     "rest_framework",
     "rules",
-    "health_check",  # required
-    "health_check.db",  # stock Django health checkers
-    "health_check.cache",
-    "health_check.storage",
+    "health_check",  # templates; the checks are listed on the view in urls.py
     "django_apscheduler",
-    "channels",  # Websocket support
+    *(["channels"] if WEBSOCKETS_ENABLED else []),  # WebSocket support
     "developer_tools",
     "drf_spectacular",  # Swagger UI for FHIR API
     "axes",
@@ -74,10 +71,35 @@ INSTALLED_APPS = [
     "django_otp.plugins.otp_totp",
     "django_otp.plugins.otp_static",
     "django_opensearch_dsl",
+    "mptt",
+    "hordak"
 ]
 INSTALLED_APPS += OPENIMIS_APPS
 INSTALLED_APPS += ["apscheduler_runner", "signal_binding", "receiver_binding"]  # Signal binding should be last installed module
 IS_TESTING =  'test' in sys.argv
+
+# Tests run without a provisioned keypair, so nothing would sign a token once
+# the per-user signing key is gone, and core.auth.E001 fails the run before the
+# first test. Ephemeral, never written to disk.
+#
+# globals(), not a plain name: split_settings execs every included file into one
+# namespace, and security.py - included first - defines JWT_SIGNING_KEY on some
+# trees and not others. This fills the gap without overwriting a real key.
+if IS_TESTING and not globals().get("JWT_SIGNING_KEY"):
+    JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY")
+    if not JWT_SIGNING_KEY:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        JWT_SIGNING_KEY = (
+            rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            .private_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PrivateFormat.PKCS8,
+                encryption_algorithm=serialization.NoEncryption(),
+            )
+            .decode()
+        )
 
 
 _CORE_EXTENSIONS = {
@@ -91,6 +113,10 @@ _CORE_EXTENSIONS = {
     ),
     "graphql_rate_limit": (
         "core.middleware.GraphQLRateLimitMiddleware",
+        None,
+    ),
+    "graphql_enum_values": (
+        "core.middleware.EnumValuesMiddleware",
         None,
     ),
     "default_axes_attributes": (
@@ -276,7 +302,13 @@ GRAPHENE = {
     "SCHEMA": "openIMIS.schema.schema",
     "RELAY_CONNECTION_MAX_LIMIT": 100,
     "GRAPHIQL_HEADER_EDITOR_ENABLED": True,
+    # Keep the graphene-django 2 names of the enums generated from model choices
+    # (e.g. PolicyStatus, not PolicyPolicyStatusChoices): clients may name them
+    # in query variables.
+    "DJANGO_CHOICE_FIELD_ENUM_V2_NAMING": True,
     "MIDDLEWARE": [
+        # graphene 3 passes enum arguments as Python enum members; modules expect values.
+        *([_RESOLVED_CORE["graphql_enum_values"]] if _RESOLVED_CORE.get("graphql_enum_values") else []),
         "openIMIS.tracer.TracerMiddleware",
         "openIMIS.schema.GQLUserLanguageMiddleware",
         _RESOLVED_CORE["graphql_jwt_middleware"],
@@ -311,7 +343,8 @@ STORAGES = {
 }
 
 
-ASGI_APPLICATION = "openIMIS.asgi.application"
+if WEBSOCKETS_ENABLED:
+    ASGI_APPLICATION = "openIMIS.asgi.application"
 
 
 # Django email settings

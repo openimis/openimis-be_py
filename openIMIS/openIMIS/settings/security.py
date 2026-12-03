@@ -1,5 +1,5 @@
 import os
-from .common import DEBUG
+from .common import DEBUG, BASE_DIR, MODE
 from datetime import timedelta
 
 
@@ -32,6 +32,14 @@ SECRET_KEY = os.environ.get(
 )
 REMOTE_USER_AUTHENTICATION = os.environ.get("REMOTE_USER_AUTHENTICATION", "false").lower() == "true"
 
+# SECURITY WARNING: impersonation lets a superuser act as any other user for the
+# duration of a request (X-Impersonate-User header). It is a development and
+# support aid, so it defaults to on in dev mode and off everywhere else.
+# Setting it explicitly wins, which is the only way to turn it on in production.
+IMPERSONATION_ENABLED = os.environ.get(
+    "IMPERSONATION_ENABLED", "true" if MODE == "dev" else "false"
+).lower() == "true"
+
 
 GRAPHQL_JWT = {
     "JWT_VERIFY_EXPIRATION": True,
@@ -42,7 +50,8 @@ GRAPHQL_JWT = {
     "JWT_ISSUER": os.environ.get("JWT_ISSUER") or None,
     "JWT_AUDIENCE": os.environ.get("JWT_AUDIENCE") or None,
     "JWT_ENCODE_HANDLER": "core.jwt.jwt_encode_user_key",
-    "JWT_DECODE_HANDLER": "core.auth.decode",
+    # Newer core forwards this handler to its provider registry.
+    "JWT_DECODE_HANDLER": "core.jwt.jwt_decode_user_key",
     # This can be used to expose some resources without authentication
     "JWT_ALLOW_ANY_CLASSES": [
         "graphql_jwt.mutations.ObtainJSONWebToken",
@@ -51,6 +60,9 @@ GRAPHQL_JWT = {
         "graphql_jwt.mutations.Revoke",
         "graphql_jwt.mutations.DeleteJSONWebTokenCookie",
         "graphql_jwt.refresh_token.mutations.DeleteRefreshTokenCookie",
+        # Logging out has to work once the access token has expired, which is
+        # exactly when the front end calls it.
+        "core.schema.LogoutMutation",
         "core.schema.ResetPasswordMutation",
         "core.schema.SetPasswordMutation",
     ],
