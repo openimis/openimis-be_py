@@ -40,6 +40,15 @@ IMPERSONATION_ENABLED = os.environ.get(
     "IMPERSONATION_ENABLED", "true" if MODE == "dev" else "false"
 ).lower() == "true"
 
+GRAPHQL_MAX_QUERY_DEPTH = int(os.environ.get("GRAPHQL_MAX_QUERY_DEPTH", 15))
+GRAPHQL_MAX_QUERY_ALIASES = int(os.environ.get("GRAPHQL_MAX_QUERY_ALIASES", 30))
+GRAPHQL_MAX_QUERY_FIELDS = int(os.environ.get("GRAPHQL_MAX_QUERY_FIELDS", 1000))
+GRAPHQL_MAX_QUERY_DIRECTIVES = int(os.environ.get("GRAPHQL_MAX_QUERY_DIRECTIVES", 20))
+GRAPHQL_MAX_QUERY_COMPLEXITY = int(os.environ.get("GRAPHQL_MAX_QUERY_COMPLEXITY", 250000))
+GRAPHQL_INTROSPECTION_ENABLED = os.environ.get(
+    "GRAPHQL_INTROSPECTION_ENABLED", "true" if MODE == "dev" else "false"
+).lower() == "true"
+
 
 GRAPHQL_JWT = {
     "JWT_VERIFY_EXPIRATION": True,
