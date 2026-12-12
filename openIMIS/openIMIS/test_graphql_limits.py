@@ -14,6 +14,33 @@ sys.modules[_spec.name] = graphql_limits
 _spec.loader.exec_module(graphql_limits)
 QueryLimits = graphql_limits.QueryLimits
 validation_rules = graphql_limits.validation_rules
+check_query_limits = graphql_limits.check_query_limits
+
+MOBILE_INSUREE_ENQUIRY = """
+query GetInsureeInquire($chfId: String) {
+  insurees(chfId: $chfId) {
+    __typename
+    edges { __typename node { __typename
+      chfId lastName otherNames dob
+      gender { __typename gender }
+      photos { __typename folder filename photo }
+      insureePolicies { __typename edges { __typename node { __typename
+        policy { __typename
+          product { __typename
+            name code ceiling ceilingIp ceilingOp deductible deductibleIp deductibleOp
+            maxNoAntenatal maxAmountAntenatal maxNoSurgery maxAmountSurgery
+            maxNoConsultation maxAmountConsultation maxNoDelivery maxAmountDelivery
+            maxNoHospitalization maxAmountHospitalization maxMembers maxNoVisits
+            maxInstallments maxCeilingPolicy maxCeilingPolicyIp maxCeilingPolicyOp
+            maxPolicyExtraMember maxPolicyExtraMemberIp maxPolicyExtraMemberOp
+          }
+          enrollDate expiryDate status value validityTo
+        }
+      } } }
+    } }
+  }
+}
+"""
 
 
 class Item(graphene.ObjectType):
@@ -174,12 +201,22 @@ class QueryLimitsTest(unittest.TestCase):
         self.assertRefused(query, "too complex", variables={"n": 100})
         self.assertRefused(query, "too complex")
 
-    def test_unpaged_connection_counts_as_a_full_page(self):
+    def test_unpaged_top_level_connection_counts_as_a_full_page(self):
+        self.assertEqual(check_query_limits(parse("{ items { edges { node { id } } } }"), LIMITS), 301)
+
+    def test_unpaged_nested_connection_counts_as_a_small_page(self):
+        query = "{ items { edges { node { children { edges { node { id } } } } } } }"
+        self.assertEqual(check_query_limits(parse(query), LIMITS), 3301)
+
+    def test_nested_connection_with_explicit_page_size_pays_for_it(self):
         query = (
-            "{ items { edges { node { children { edges { node {"
-            " children { edges { node { id } } } } } } } } } }"
+            "{ items { edges { node { children(first: 100) { edges { node {"
+            " children(first: 100) { edges { node { id } } } } } } } } } }"
         )
         self.assertRefused(query, "too complex")
+
+    def test_mobile_insuree_enquiry_passes(self):
+        self.assertLess(check_query_limits(parse(MOBILE_INSUREE_ENQUIRY), LIMITS), 50000)
 
     def test_introspection_disabled(self):
         self.assertRefused("{ __schema { types { name } } }", "Introspection is disabled")

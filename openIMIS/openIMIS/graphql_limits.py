@@ -28,6 +28,7 @@ class QueryLimits:
     max_directives: int = 20
     max_complexity: int = 250000
     page_size: int = 100
+    nested_page_size: int = 10
     introspection: bool = False
 
     @classmethod
@@ -43,6 +44,9 @@ class QueryLimits:
             max_directives=getattr(settings, "GRAPHQL_MAX_QUERY_DIRECTIVES", default.max_directives),
             max_complexity=getattr(settings, "GRAPHQL_MAX_QUERY_COMPLEXITY", default.max_complexity),
             page_size=graphene.get("RELAY_CONNECTION_MAX_LIMIT") or default.page_size,
+            nested_page_size=getattr(
+                settings, "GRAPHQL_NESTED_CONNECTION_SIZE", default.nested_page_size
+            ),
             introspection=getattr(settings, "GRAPHQL_INTROSPECTION_ENABLED", default.introspection),
         )
 
@@ -75,7 +79,7 @@ class _QueryWalker:
         self.aliases = 0
 
     def operation_cost(self, operation):
-        return self._selection_set(operation.selection_set, 0, frozenset())
+        return self._selection_set(operation.selection_set, 0, frozenset(), False)
 
     def _count_selection(self, node):
         self.selections += 1
@@ -84,13 +88,15 @@ class _QueryWalker:
                 f"Query has too many fields (maximum {self.limits.max_fields}).", node
             )
 
-    def _selection_set(self, selection_set, depth, fragment_path):
+    def _selection_set(self, selection_set, depth, fragment_path, in_connection):
         cost = 0
         for selection in selection_set.selections:
             if isinstance(selection, FieldNode):
-                cost += self._field(selection, depth + 1, fragment_path)
+                cost += self._field(selection, depth + 1, fragment_path, in_connection)
             elif isinstance(selection, InlineFragmentNode):
-                cost += self._selection_set(selection.selection_set, depth, fragment_path)
+                cost += self._selection_set(
+                    selection.selection_set, depth, fragment_path, in_connection
+                )
             elif isinstance(selection, FragmentSpreadNode):
                 name = selection.name.value
                 fragment = self.fragments.get(name)
@@ -98,11 +104,11 @@ class _QueryWalker:
                     continue
                 self._count_selection(selection)
                 cost += self._selection_set(
-                    fragment.selection_set, depth, fragment_path | {name}
+                    fragment.selection_set, depth, fragment_path | {name}, in_connection
                 )
         return cost
 
-    def _field(self, node, depth, fragment_path):
+    def _field(self, node, depth, fragment_path, in_connection):
         self._count_selection(node)
         limits = self.limits
         if not limits.introspection and node.name.value in INTROSPECTION_FIELDS:
@@ -119,10 +125,13 @@ class _QueryWalker:
             )
         if node.selection_set is None:
             return 1
-        children = self._selection_set(node.selection_set, depth, fragment_path)
-        return 1 + self._multiplier(node) * children
+        multiplier, is_connection = self._multiplier(node, in_connection)
+        children = self._selection_set(
+            node.selection_set, depth, fragment_path, in_connection or is_connection
+        )
+        return 1 + multiplier * children
 
-    def _multiplier(self, node):
+    def _multiplier(self, node, in_connection):
         page_size = self.limits.page_size
         for argument in node.arguments or ():
             if argument.name.value not in PAGE_ARGUMENTS:
@@ -135,14 +144,16 @@ class _QueryWalker:
             else:
                 requested = None
             if isinstance(requested, int) and not isinstance(requested, bool):
-                return max(1, min(requested, page_size))
-            return page_size
+                return max(1, min(requested, page_size)), True
+            return page_size, True
         if any(
             isinstance(child, FieldNode) and child.name.value == "edges"
             for child in node.selection_set.selections
         ):
-            return page_size
-        return 1
+            if in_connection:
+                return max(1, min(self.limits.nested_page_size, page_size)), True
+            return page_size, True
+        return 1, False
 
 
 def check_query_limits(document, limits, variables=None):
