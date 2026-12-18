@@ -1,6 +1,7 @@
 from django.http import HttpResponse
 from .dataloaders import get_dataloaders
 from . import tracer
+from .graphql_limits import validation_rules
 
 from graphene_django.constants import MUTATION_ERRORS_FLAG
 from graphene_django.utils.utils import set_rollback
@@ -123,6 +124,7 @@ class GraphQLView(BaseGraphQLView):
                 "Unsupported Media Type: The server only accepts application/json requests.",
                 status=415,
             ))
+        self.validation_rules = validation_rules(variables)
         # Parsing, validation, the GET/mutation check and the atomic mutation
         # transaction are graphene-django's.
         with tracer.trace(op="document.execute"):
